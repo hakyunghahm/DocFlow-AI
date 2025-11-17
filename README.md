@@ -2,7 +2,6 @@
 
 > 문서 기반 협업의 전체 흐름을 자동화하는 AI 기반 보고서 생성 및 승인 워크플로우
 
----
 
 ## 🧩 프로젝트 개요
 
@@ -11,7 +10,7 @@
 Google Drive → 문서 요약(Upstage) → Slack 승인 → Calendar 등록까지 하나의 흐름으로 연결된 **End-to-End 자동화 파이프라인**을 제공합니다.
 
 
----
+
 
 ## ⚙️ 기술 스택
 
@@ -24,7 +23,7 @@ Google Drive → 문서 요약(Upstage) → Slack 승인 → Calendar 등록까�
 | **Google Calendar API**  | 일정 자동 등록 |
 | **Google Sheets API**    | 승인 이력 저장 |
 
----
+
 
 ## 🔧 주요 기능 
 
@@ -34,7 +33,6 @@ Google Drive → 문서 요약(Upstage) → Slack 승인 → Calendar 등록까�
 - Follow-Up 항목을 **Google Calendar에 자동 등록**
 - **메인/서브 워크플로우 분리** → 유지보수성 향상
 
----
 
 ## 🧠 워크플로우 구성
 
@@ -42,7 +40,7 @@ Google Drive → 문서 요약(Upstage) → Slack 승인 → Calendar 등록까�
 
 ![DocFlow_Slack_approval 워크플로우](https://github.com/user-attachments/assets/7b1316d9-98ab-47bf-b4f6-4799eaae3634)
 
----
+
 
 ## 📈 기대 효과
 
