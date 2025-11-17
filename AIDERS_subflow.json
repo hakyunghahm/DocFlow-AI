@@ -1,0 +1,412 @@
+{
+  "name": "DocFlow_Slack_approval",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "=slack-interaction",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e327632d-515a-4944-9595-810c43260882",
+      "name": "Webhook",
+      "webhookId": "c13144da-c4fa-4315-9669-82860871aca2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4f8fc924-c343-4da0-af0c-ff6fea9f1590",
+              "leftValue": "={{$json.action}}",
+              "rightValue": "approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "34b5e002-0c63-4557-9ff4-387499c6996c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1y9z1K7bBI3oWI54tS4aSSUfudmbtNVup5t0CT4gACtU",
+          "mode": "list",
+          "cachedResultName": "REPORTS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1y9z1K7bBI3oWI54tS4aSSUfudmbtNVup5t0CT4gACtU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Save",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1y9z1K7bBI3oWI54tS4aSSUfudmbtNVup5t0CT4gACtU/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "reportId",
+              "lookupValue": "={{ $json.reportId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        864,
+        -64
+      ],
+      "id": "7f3d3ef6-1bdb-4b48-82c9-4ebdf2f62e15",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "bFVmNqPNhosW1v8b",
+          "name": "Google Sheets account 24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.body?.payload;\n\nif (!raw) {\n  throw new Error(\"Slack payload not found. raw=\" + raw);\n}\n\n// Slack에서 보내준 payload는 문자열이므로 JSON.parse 필요\nconst payload = JSON.parse(raw);\nconst buttonValue = JSON.parse(payload.actions?.[0]?.value || \"{}\");\n\n// 이제 안전하게 접근 가능\nconst action = buttonValue.action;   // approve or request_changes\n\nconst userId = payload.user?.id;             // 승인자 ID\nconst channelId = payload.channel?.id;       // 승인 발생한 채널\nconst reportId = buttonValue.reportId;     // timestamp\nconst originalTs = payload.message?.ts;      // 원본 메시지 timestamp\n\nreturn [\n  {\n    json: {\n      action,\n      reportId,\n      userId,\n      channelId,\n      originalTs,\n      payload\n    }\n  }\n];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "3372b500-02e1-44d5-8669-4c44dd6908a0",
+      "name": "payload"
+    },
+    {
+      "parameters": {
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"channel\": \"approvals\",\n  \"replace_original\": false,\n  \"text\": \"요청이 반려되었습니다.\",\n  \"blocks\": [\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \":white_check_mark: *이번 주 보고서 요약 및 Follow-up이 반려되었습니다.*\\n승인자: <@{{ $('payload').item.json.userId }}>\"\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        880,
+        320
+      ],
+      "id": "26974ffc-4b69-4e3e-93f9-4ce2ed20fa01",
+      "name": "Not approved",
+      "credentials": {
+        "slackApi": {
+          "id": "SJzVXfJuBaNM6XZl",
+          "name": "Slack account 28"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json.payload ? JSON.parse($json.payload) : $json;\n\nconst row = $items(\"Get row(s) in sheet\")[0].json;\n\nconst report = row.report;\nconst followUpArray = JSON.parse(row.followUp); \nconst blocks = JSON.parse(row.blocks);\n\n// 승인자 ID\nconst approver = payload.user?.id || \"U09TGG7CW1W\";  // fallback 예시\n\n// 기존 blocks에서 actions 제거\nconst cleanedBlocks = payload.message?.blocks?.filter(b => b.type !== \"actions\") || [];\n\n// follow-up markdown 만들기\nfunction cleanText(text) {\n  return text\n    .replace(/^\\s*[-•]+\\s*/g, \"\")  // 앞에 붙은 - -- • 제거\n    .replace(/\\s+/g, \" \")\n    .trim();\n}\n\nconst followUpMd = followUpArray\n  .map(item => `• ${cleanText(item.text)} _(Due: ${item.dueDate})_`)\n  .join(\"\\n\");\n\nreturn {\n  channel: \"weekly-report\",\n  text: \"주간 보고서\",\n  blocks: [\n    {\n      type: \"section\",\n      text: {\n        type: \"mrkdwn\",\n        text: `:white_check_mark: *이번 주 보고서가 도착하였습니다!*\\n승인자: <@${approver}>`\n      }\n    },\n    { type: \"divider\" },\n    {\n      type: \"section\",\n      text: {\n        type: \"mrkdwn\",\n        text: `*📊 팀 보고서 요약*\\n${report}`\n      }\n    },\n\n    { type: \"divider\" },\n\n    // followUp 추가\n    {\n      type: \"section\",\n      text: {\n        type: \"mrkdwn\",\n        text: `*📝 Follow-up Items*\\n${followUpMd}`\n      }\n    },\n\n    { type: \"divider\" },\n\n    ...cleanedBlocks\n  ],\n  followUpItems: followUpArray\n};\n\n\n\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        -64
+      ],
+      "id": "6e59e4ed-327a-458d-b3e1-d9055a4032c7",
+      "name": "Block 구성"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"channel\": \"approvals\",\n  \"replace_original\": false,\n  \"text\": \"승인 완료!\",\n  \"blocks\": [\n    {\n      \"type\": \"section\",\n      \"text\": {\n        \"type\": \"mrkdwn\",\n        \"text\": \":white_check_mark: *이번 주 보고서 요약 및 Follow-up이 승인 및 전달되었습니다!*\\n승인자: <@{{ $('payload').item.json.userId }}>\"\n      }\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1440,
+        -64
+      ],
+      "id": "a8160b90-5cfa-41b2-b580-7c22c7e5b9a4",
+      "name": "to: approval 채널",
+      "credentials": {
+        "slackApi": {
+          "id": "SJzVXfJuBaNM6XZl",
+          "name": "Slack account 28"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1232,
+        -64
+      ],
+      "id": "d4111036-977e-4afb-b729-fb4ea95ad6e7",
+      "name": "to: weekly-report 채널",
+      "credentials": {
+        "slackApi": {
+          "id": "SJzVXfJuBaNM6XZl",
+          "name": "Slack account 28"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "aimersewha@gmail.com",
+          "mode": "list",
+          "cachedResultName": "AIDERS"
+        },
+        "end": "={{ new Date($json.dueDate + \"T09:00:00\").toISOString() }}",
+        "additionalFields": {
+          "description": "=[자동 생성 Follow-up Task]\n\n팀: {{ $json.team }}\n내용: {{ $json.content }}\nDue: {{ $json.dueDate }}\n\n",
+          "summary": "=[Follow-up] {{ $json.team }} "
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        2144,
+        -80
+      ],
+      "id": "c41108ad-f88e-4f4a-8d17-24115c020980",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "SJ7KjQ9oZwL6ztrt",
+          "name": "Google Calendar account 8"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1904,
+        -64
+      ],
+      "id": "756ec848-4ca9-48da-b746-36d6411638ab",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "jsCode": "const followUpArray = $items(\"Block 구성\")[0].json.followUpItems;\n\n// Loop 노드에서 돌릴 배열 형태로 변환\nreturn followUpArray.map(item => ({\n  json: {\n    team: item.text.split(':')[0],\n    content: item.text.split(':')[1]?.trim(),\n    dueDate: item.dueDate\n  }\n}));\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        -64
+      ],
+      "id": "43691a66-a45a-4def-b6d1-0cb3717ce2da",
+      "name": "캘린더 생성 정리"
+    }
+  ],
+  "pinData": {
+    "Webhook": [
+      {
+        "json": {
+          "headers": {
+            "host": "primary-production-b57a.up.railway.app",
+            "user-agent": "Slackbot 1.0 (+https://api.slack.com/robots)",
+            "content-length": "7155",
+            "accept": "application/json,*/*",
+            "accept-encoding": "gzip,deflate",
+            "content-type": "application/x-www-form-urlencoded",
+            "x-forwarded-for": "98.93.100.133",
+            "x-forwarded-host": "primary-production-b57a.up.railway.app",
+            "x-forwarded-proto": "https",
+            "x-railway-edge": "railway/us-east4-eqdc4a",
+            "x-railway-request-id": "ef7IA2L1Rk6Qmm6jBT7zVQ",
+            "x-real-ip": "98.93.100.133",
+            "x-request-start": "1763142376229",
+            "x-slack-request-timestamp": "1763142376",
+            "x-slack-signature": "v0=6eb6f17af1fd03416a8b75c812e8f0124e21f85e01a0f95df28a29e2f673ace0"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "payload": "{\"type\":\"block_actions\",\"user\":{\"id\":\"U09TGG7CW1W\",\"username\":\"aimersewha\",\"name\":\"aimersewha\",\"team_id\":\"T09SRPSP90U\"},\"api_app_id\":\"A09TGKL9QV6\",\"token\":\"Tm7oyqQfuss7TURsPS8QG3dX\",\"container\":{\"type\":\"message\",\"message_ts\":\"1763142370.214859\",\"channel_id\":\"C09SS8QRK3N\",\"is_ephemeral\":false},\"trigger_id\":\"9916909251478.9909808791028.fd26b54b3aa9bc807510c184fc81cb55\",\"team\":{\"id\":\"T09SRPSP90U\",\"domain\":\"aimers-7614394\"},\"enterprise\":null,\"is_enterprise_install\":false,\"channel\":{\"id\":\"C09SS8QRK3N\",\"name\":\"privategroup\"},\"message\":{\"user\":\"U09S6TL5A0P\",\"type\":\"message\",\"ts\":\"1763142370.214859\",\"bot_id\":\"B09SJTNGVE1\",\"app_id\":\"A09TGKL9QV6\",\"text\":\"DocFlow AI\\uc758 \\ubcf4\\uace0\\uac00 \\ub3c4\\ucc29\\ud588\\uc2b5\\ub2c8\\ub2e4!\",\"team\":\"T09SRPSP90U\",\"blocks\":[{\"type\":\"section\",\"block_id\":\"qxzsF\",\"text\":{\"type\":\"mrkdwn\",\"text\":\"\\uc548\\ub155\\ud558\\uc138\\uc694:wave:  \\nDocFlow AI\\uc5d0\\uc11c \\uc790\\ub3d9 \\uc0dd\\uc131\\ub41c \\uc774\\ubc88 \\uc8fc \\ubcf4\\uace0\\uc11c\\uc640 \\ucd94\\ud6c4 \\uc9c4\\ud589 \\uc0ac\\ud56d\\uc774 \\ub3c4\\ucc29\\ud588\\uc2b5\\ub2c8\\ub2e4.\\n\\n&gt;*Last updated:* 2025-11-14T17:46:09.983Z\",\"verbatim\":false}},{\"type\":\"header\",\"block_id\":\"+Qk8A\",\"text\":{\"type\":\"plain_text\",\"text\":\"\\uc774\\ubc88 \\uc8fc \\ud300 \\ubcf4\\uace0\\uc11c &amp; Follow-Up Items\",\"emoji\":true}},{\"type\":\"section\",\"block_id\":\"tFOol\",\"text\":{\"type\":\"mrkdwn\",\"text\":\"*:bar_chart: \\ud300 \\ubcf4\\uace0\\uc11c \\uc694\\uc57d*\\n*\\uc774\\ubc88 \\uc8fc \\uc8fc\\uc694 \\uc5c5\\ubb34 \\uc694\\uc57d*\\n\\n\\uc774\\ubc88 \\uc8fc\\uc5d0\\ub294 \\ubb38\\uc11c \\uc790\\ub3d9\\ud654 \\ubc31\\uc5d4\\ub4dc \\ud504\\ub85c\\uc81d\\ud2b8\\uc5d0\\uc11c \\ubb38\\uc11c \\uc5c5\\ub85c\\ub4dc API\\uc758 \\uc548\\uc815\\uc131\\uc744 \\uac1c\\uc120\\ud558\\uace0, \\uc190\\uc0c1\\ub41c \\ubb38\\uc11c \\ubc0f \\uc554\\ud638\\ud654 \\ubb38\\uc11c \\ub4f1 \\uc608\\uc678 \\ucc98\\ub9ac \\ub85c\\uc9c1\\uc744 \\uac15\\ud654\\ud588\\uc2b5\\ub2c8\\ub2e4. \\ub610\\ud55c, Redis \\uce90\\uc2f1\\uc744 \\ub3c4\\uc785\\ud558\\uc5ec \\ubc18\\ubcf5 \\uc694\\uccad \\uc18d\\ub3c4\\ub97c \\uac1c\\uc120\\ud588\\uc2b5\\ub2c8\\ub2e4.\\n\\n*\\ub2e4\\uc74c \\uc8fc \\uc608\\uc815 \\uc791\\uc5c5*\\n\\n\\ub2e4\\uc74c \\uc8fc\\uc5d0\\ub294 \\uba54\\ubaa8\\ub9ac \\ucd5c\\uc801\\ud654\\ub97c \\uc704\\ud55c \\ucd94\\uac00 \\uc791\\uc5c5\\uacfc \\ud14c\\uc2a4\\ud2b8 \\ub9ac\\ud329\\ud1a0\\ub9c1\\uc744 \\uc9c4\\ud589\\ud560 \\uc608\\uc815\\uc785\\ub2c8\\ub2e4. \\ub610\\ud55c, OCR \\ud14c\\uc2a4\\ud2b8\\ub97c \\ud1b5\\ud574 \\uc2dc\\uc2a4\\ud15c\\uc758 \\uc815\\ud655\\uc131\\uc744 \\uac80\\uc99d\\ud560 \\uacc4\\ud68d\\uc785\\ub2c8\\ub2e4.\\n\\n*\\uacf5\\ud1b5 \\uc774\\uc288 \\ubc0f \\ub9ac\\uc2a4\\ud06c*\\n\\n\\ub300\\uc6a9\\ub7c9 PDF \\uba54\\ubaa8\\ub9ac \\ubb38\\uc81c\\uc640 \\ud30c\\uc2f1 \\uc9c0\\uc5f0 \\ubb38\\uc81c\\uac00 \\ubc1c\\uc0dd\\ud588\\uc2b5\\ub2c8\\ub2e4. \\uba54\\ubaa8\\ub9ac \\ud53c\\ud06c \\ubb38\\uc81c \\ud574\\uacb0\\uc744 \\uc704\\ud55c \\ucd94\\uac00 \\uc791\\uc5c5\\uc774 \\ud544\\uc694\\ud569\\ub2c8\\ub2e4.\\n\\n*\\uc694\\uccad\\uc0ac\\ud56d \\ubc0f \\ud611\\uc870 \\ud544\\uc694 \\ud56d\\ubaa9*\\n\\n\\uba54\\ubaa8\\ub9ac \\ucd5c\\uc801\\ud654\\ub97c \\uc704\\ud55c \\uc2a4\\ud2b8\\ub9ac\\ubc0d \\uae30\\ubc18 \\ucc98\\ub9ac\\ub97c \\ud14c\\uc2a4\\ud2b8 \\uc911\\uc774\\uba70, \\uba54\\ubaa8\\ub9ac \\ud53c\\ud06c \\ubb38\\uc81c \\ud574\\uacb0\\uc744 \\uc704\\ud55c \\ucd94\\uac00 \\uc791\\uc5c5\\uc744 \\uc704\\ud574 \\uad00\\ub828 \\ud300\\uc758 \\ud611\\uc870\\uac00 \\ud544\\uc694\\ud569\\ub2c8\\ub2e4.\",\"verbatim\":false}},{\"type\":\"divider\",\"block_id\":\"c8YsF\"},{\"type\":\"section\",\"block_id\":\"wZ6Od\",\"text\":{\"type\":\"mrkdwn\",\"text\":\"*:white_check_mark: Follow-Up Items*\\n- \\ubb38\\uc11c \\uc790\\ub3d9\\ud654 \\ubc31\\uc5d4\\ub4dc \\ud504\\ub85c\\uc81d\\ud2b8\\uc5d0\\uc11c \\uba54\\ubaa8\\ub9ac \\ucd5c\\uc801\\ud654 \\uc791\\uc5c5 \\uc9c4\\ud589\\n- \\ubb38\\uc11c \\uc790\\ub3d9\\ud654 \\ubc31\\uc5d4\\ub4dc \\ud504\\ub85c\\uc81d\\ud2b8\\uc5d0\\uc11c \\ud14c\\uc2a4\\ud2b8 \\ub9ac\\ud329\\ud1a0\\ub9c1 \\uc9c4\\ud589\\n- OCR \\ud14c\\uc2a4\\ud2b8\\ub97c \\ud1b5\\ud55c \\uc2dc\\uc2a4\\ud15c \\uc815\\ud655\\uc131 \\uac80\\uc99d \\uc9c4\\ud589\\n- \\ub300\\uc6a9\\ub7c9 PDF \\uba54\\ubaa8\\ub9ac \\ubb38\\uc81c \\ud574\\uacb0 \\ubc0f \\ud30c\\uc2f1 \\uc9c0\\uc5f0 \\ubb38\\uc81c \\ud574\\uacb0\\uc744 \\uc704\\ud55c \\ucd94\\uac00 \\uc791\\uc5c5 \\uc9c4\\ud589\\n- \\uba54\\ubaa8\\ub9ac \\ud53c\\ud06c \\ubb38\\uc81c \\ud574\\uacb0\\uc744 \\uc704\\ud55c \\uad00\\ub828 \\ud300\\uacfc\\uc758 \\ud611\\uc870 \\uc9c4\\ud589 \\ubc0f \\uc2a4\\ud2b8\\ub9ac\\ubc0d \\uae30\\ubc18 \\ucc98\\ub9ac \\ud14c\\uc2a4\\ud2b8 \\uc644\\ub8cc\",\"verbatim\":false}},{\"type\":\"divider\",\"block_id\":\"Wz38v\"},{\"type\":\"actions\",\"block_id\":\"RGUl+\",\"elements\":[{\"type\":\"button\",\"action_id\":\"approve_report\",\"text\":{\"type\":\"plain_text\",\"text\":\"\\u2713 \\uc2b9\\uc778\\ud558\\uae30\",\"emoji\":true},\"style\":\"primary\",\"value\":\"approve\"},{\"type\":\"button\",\"action_id\":\"request_changes\",\"text\":{\"type\":\"plain_text\",\"text\":\"\\u270e \\uc218\\uc815 \\uc694\\uccad\",\"emoji\":true},\"style\":\"danger\",\"value\":\"request_changes\"}]}]},\"state\":{\"values\":{}},\"response_url\":\"https:\\/\\/hooks.slack.com\\/actions\\/T09SRPSP90U\\/9922524328836\\/8eJoMHnBUJvMbnFuqNFsoryU\",\"actions\":[{\"action_id\":\"approve_report\",\"block_id\":\"RGUl+\",\"text\":{\"type\":\"plain_text\",\"text\":\"\\u2713 \\uc2b9\\uc778\\ud558\\uae30\",\"emoji\":true},\"value\":\"approve\",\"style\":\"primary\",\"type\":\"button\",\"action_ts\":\"1763142376.190844\"}]}"
+          },
+          "webhookUrl": "https://primary-production-b57a.up.railway.app/webhook/slack-interaction",
+          "executionMode": "production"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Block 구성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "payload": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Block 구성": {
+      "main": [
+        [
+          {
+            "node": "to: weekly-report 채널",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "to: approval 채널": {
+      "main": [
+        [
+          {
+            "node": "캘린더 생성 정리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "to: weekly-report 채널": {
+      "main": [
+        [
+          {
+            "node": "to: approval 채널",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "캘린더 생성 정리": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "9ff1e775-8864-4b41-8a05-06d111ccde4f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3a2f1e493c58813431ee31e1bf0b0578de9e5243b1ae5b510120463672b15c48"
+  },
+  "id": "usZBMREcFHOFwULP",
+  "tags": []
+}

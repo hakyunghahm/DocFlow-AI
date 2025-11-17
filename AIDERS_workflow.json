@@ -1,0 +1,1003 @@
+{
+  "name": "DocFlow_FILE",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1rYJ1RqKF0EiwW7YVeTAuVcwpOJqjHFuZ",
+          "mode": "list",
+          "cachedResultName": "AIMERS_flow",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1rYJ1RqKF0EiwW7YVeTAuVcwpOJqjHFuZ"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -7168,
+        -112
+      ],
+      "id": "2f4b2401-144a-4145-b945-24ddbefd55ac",
+      "name": "Google Drive Trigger",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RPkU5DlJ65XWRFAp",
+          "name": "Google Drive account 22"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{$json[\"id\"]}}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -6304,
+        -112
+      ],
+      "id": "348f3997-d971-4488-a3bc-cd180f993604",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RPkU5DlJ65XWRFAp",
+          "name": "Google Drive account 22"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-upstage.documentParsingUpstage",
+      "typeVersion": 1,
+      "position": [
+        -5280,
+        -128
+      ],
+      "id": "3a4b2b88-c8cf-4804-b4b8-f622ef9fa1f3",
+      "name": "Upstage Document Parse",
+      "credentials": {
+        "upstageApi": {
+          "id": "ec0Mmiqyn9KX0mm3",
+          "name": "Upstage account 59"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "reportText"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -3888,
+        -128
+      ],
+      "id": "78543511-2174-4f57-a7e5-9755f5eadc60",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "messages": {
+          "message": [
+            {
+              "role": "system",
+              "content": "당신은 팀원들의 업무 보고서를 간결하고 명확하게 요약하는 AI 비서입니다. 입력된 항목을 기반으로 한 줄 요약과 항목별 핵심 내용을 만들어주세요.\n"
+            },
+            {
+              "content": "=다음은 님의 업무 보고입니다.\n\n- 프로젝트명: {{ $json.projectName || \"없음\" }}\n- 기간: {{ $json.period || \"없음\" }}\n- 이번 주 업무: {{ $json.tasks || \"없음\" }}\n- 이슈 사항: {{ $json.issues || \"없음\" }}\n- 다음 주 계획: {{ $json.nextWeekPlan || \"없음\" }}\n- 요청사항: {{ $json.requests || \"없음\" }}\n\n위 내용을 기반으로 아래 형식에 맞춰 요약해 주세요.\n\n1. 한 줄 요약: 이번 주 업무를 한 문장으로 요약해 주세요.\n2. 핵심 정리:\n    - 주요 업무 내용 요약\n    - 이슈 및 요청사항 정리\n    - 다음 주 계획 요약\n\n형식:\n\n[한 줄 요약]\n...\n\n[핵심 정리]\n- ...\n- ...\n- ...\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-upstage.lmChatUpstage",
+      "typeVersion": 1,
+      "position": [
+        -4688,
+        -128
+      ],
+      "id": "0f081aa9-cdc4-4398-a49a-ae8910d5e9c2",
+      "name": "개인 문서 요약",
+      "credentials": {
+        "upstageApi": {
+          "id": "ec0Mmiqyn9KX0mm3",
+          "name": "Upstage account 59"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "messages": {
+          "message": [
+            {
+              "role": "system",
+              "content": "당신은 팀의 주간 업무 보고서를 작성하는 AI 비서입니다. \n여러 팀원의 개인 요약을 바탕으로 다음 항목을 중심으로 명확하고 간결한 보고서를 생성하세요. 중복된 내용은 묶어 요약하고, 실제로 의미 있는 항목만 항목별로 정리해주세요."
+            },
+            {
+              "content": "=다음은 팀원들의 주간 업무 요약입니다.\n\n이를 바탕으로 아래 네 가지 항목에 따라 팀 주간 보고서를 작성해 주세요.  \n반복되거나 중복된 내용은 통합하고, 핵심만 간결하게 정리해 주세요.  \n항목은 그대로 유지하고, 각 항목마다 문단 형식으로 작성해 주세요.  \n마크다운 없이 일반 텍스트 형식으로 출력하세요.\n\n\n[이번 주 주요 업무 요약]  \n[다음 주 예정 작업]  \n[공통 이슈 및 리스크]  \n[요청사항 및 협조 필요 항목]\n\n--- 요약 입력 시작 ---\n{{ $json.content }}\n--- 요약 입력 끝 ---\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-upstage.lmChatUpstage",
+      "typeVersion": 1,
+      "position": [
+        -3680,
+        -128
+      ],
+      "id": "67625afa-daa1-46a5-9b0a-3bc44009c742",
+      "name": "팀 보고서 생성",
+      "credentials": {
+        "upstageApi": {
+          "id": "ec0Mmiqyn9KX0mm3",
+          "name": "Upstage account 59"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "messages": {
+          "message": [
+            {
+              "role": "system",
+              "content": "당신은 팀 보고서에서 후속 조치가 필요한 작업 항목만 추출하는 역할을 합니다.\n"
+            },
+            {
+              "content": "=다음은 팀 주간 보고서 내용입니다.  \n아래 보고서를 기반으로 이번 주 Follow-Up 항목을 도출해주세요.\n\n조건은 다음과 같습니다:\n\n- **다음 주에 수행해야 할 구체적인 작업**,  \n- **공통 이슈에 대한 대응 조치**,  \n- **다른 팀과의 협조 요청 사항**  \n이 세 가지를 모두 포함해주세요.\n\n작성 방식:\n\n- 단순 요약이 아닌, **구체적인 실행 주체(팀 또는 역할) + 실제 후속 업무(Action Item)** 형식으로 작성해주세요.\n- 중복되거나 반복된 내용은 제거하고, 핵심만 정리해주세요.\n- 각 항목은 한 줄로 요약하며 줄바꿈(`\\n`)으로 나열해주세요.\n- 각 항목 앞에는 `-` 기호를 붙여주세요.\n- 각 항목 끝에는 `(다음 주 일요일까지 완료 예정)` 문구를 반드시 붙여주세요.\n- **공통 이슈에서 파생된 대응 조치 항목은 반드시 '공통 이슈:'로 시작해주세요.**\n\n--- 보고서 내용 시작 ---\n{{ $json.content }}\n--- 보고서 내용 끝 ---\n"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-upstage.lmChatUpstage",
+      "typeVersion": 1,
+      "position": [
+        -3472,
+        -128
+      ],
+      "id": "1ea5cb12-72fb-4400-b25d-29afee92188b",
+      "name": "Follow-Up Items 생성",
+      "credentials": {
+        "upstageApi": {
+          "id": "ec0Mmiqyn9KX0mm3",
+          "name": "Upstage account 59"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "900ed5b0-923b-4679-bb8f-d10ceb9b3b8f",
+              "name": "parsed",
+              "value": "={{ $json }}",
+              "type": "string"
+            },
+            {
+              "id": "a0a7d1ce-41da-4ece-afbf-62ba51975de7",
+              "name": "=memberName",
+              "value": "={{ $json.meta.member_name }}",
+              "type": "string"
+            },
+            {
+              "id": "c4b85dd6-db97-4c0d-84aa-fbf8b9bf6b8c",
+              "name": "projectName",
+              "value": "={{ $json.meta.project }}",
+              "type": "string"
+            },
+            {
+              "id": "2e63f596-f093-4579-9e66-c3e176d6e288",
+              "name": "period",
+              "value": "={{ $json.meta.period }}",
+              "type": "string"
+            },
+            {
+              "id": "b4e954dd-44ca-4cd2-a5d0-7393460cc87b",
+              "name": "tasks",
+              "value": "={{ $json.tasks }}",
+              "type": "string"
+            },
+            {
+              "id": "3534498c-c61d-441e-80b4-fda439026a7e",
+              "name": "issues",
+              "value": "={{ $json.issues }}",
+              "type": "string"
+            },
+            {
+              "id": "0523db83-6fe1-4567-ae54-bb42fe594432",
+              "name": "nextWeekPlan",
+              "value": "={{ $json.next_week_plan }}",
+              "type": "string"
+            },
+            {
+              "id": "33051ba9-7a5a-4e08-9756-2409726e094e",
+              "name": "requests",
+              "value": "={{ $json.requests }}",
+              "type": "string"
+            },
+            {
+              "id": "3ec18954-1cec-4f91-ab7d-7ccaf15f57d8",
+              "name": "rawText",
+              "value": "={{ $json.raw_text }}",
+              "type": "string"
+            },
+            {
+              "id": "4337572c-9eb4-4eb6-8a7a-349691bc785b",
+              "name": "parseStatus",
+              "value": "={{ $json.parse_status }}",
+              "type": "string"
+            },
+            {
+              "id": "8be22a76-d91e-4e06-93ef-4752e809caf2",
+              "name": "errors",
+              "value": "={{ $json.errors }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -4816,
+        -128
+      ],
+      "id": "efb67a7f-067e-47af-8f32-dc23f88dc0b5",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "11a07ac4-4a67-4df9-87cd-59e43588734a",
+              "leftValue": "={{$json[\"name\"]}}",
+              "rightValue": "보고서",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -5696,
+        -112
+      ],
+      "id": "d7c4278d-4466-4bd8-8031-e08b3706725e",
+      "name": "If: 파일 유형 분기"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ba8c0492-e907-46d7-95bd-72dc6d542166",
+              "leftValue": "",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -4496,
+        -128
+      ],
+      "id": "ed3fe3c6-252d-4243-b81d-dce619ad2e78",
+      "name": "If: 요약 생성 성공"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $json;\nconst rawHtml = data.content?.html || \"\";\n\nfunction normalizeText(str) {\n  return String(str || \"\")\n    .replace(/\\r\\n|\\n|\\t/g, \" \")\n    .replace(/\\s+/g, \" \")\n    .trim();\n}\n\n// HTML 문자열에서 <table> 단위로 분리\nfunction extractTablesFromHtml(html) {\n  const tables = [];\n  const regex = /<table[^>]*>(.*?)<\\/table>/gms;\n  let match;\n  while ((match = regex.exec(html)) !== null) {\n    tables.push(match[0]);\n  }\n  return tables;\n}\n\n// <tr> / <td> 단위로 행 분해\nfunction parseTable(tableHtml) {\n  const rows = [];\n  const rowRegex = /<tr[^>]*>(.*?)<\\/tr>/gms;\n  const cellRegex = /<t[dh][^>]*>(.*?)<\\/t[dh]>/gms;\n  let rowMatch;\n\n  while ((rowMatch = rowRegex.exec(tableHtml)) !== null) {\n    const rowHtml = rowMatch[1];\n    const cells = [];\n    let cellMatch;\n    while ((cellMatch = cellRegex.exec(rowHtml)) !== null) {\n      const cellText = normalizeText(cellMatch[1].replace(/<[^>]+>/g, \"\"));\n      cells.push(cellText);\n    }\n    if (cells.length > 0) rows.push(cells);\n  }\n\n  return rows;\n}\n\n// 메타정보 추출\nfunction extractMetaFromTables(tables) {\n  const meta = {\n    member_name: null,\n    project: null,\n    period: null,\n  };\n\n  for (const tableHtml of tables) {\n    const rows = parseTable(tableHtml);\n    for (const row of rows) {\n      const [key, value] = row;\n      if (!key || !value) continue;\n\n      if (/이름/.test(key)) meta.member_name = value;\n      if (/프로젝트/.test(key)) meta.project = value;\n      if (/기간/.test(key)) meta.period = value;\n    }\n  }\n\n  return meta;\n}\n\n// 업무 테이블 추출\nfunction parseTasksFromTables(tables) {\n  const tasks = [];\n\n  for (const tableHtml of tables) {\n    const rows = parseTable(tableHtml);\n    if (rows.length < 2) continue;\n\n    const headers = rows[0];\n    const idxTask = headers.findIndex(h => /업무|task/i.test(h));\n    const idxProg = headers.findIndex(h => /진행률|progress/i.test(h));\n    if (idxTask === -1 || idxProg === -1) continue;\n\n    for (let i = 1; i < rows.length; i++) {\n      const row = rows[i];\n      const title = normalizeText(row[idxTask]);\n      const progRaw = normalizeText(row[idxProg]);\n      const m = progRaw.match(/(\\d+(\\.\\d+)?)/);\n      const progress = m ? Number(m[1]) : null;\n\n      if (title) {\n        tasks.push({ title, progress, description: null });\n      }\n    }\n  }\n\n  return tasks;\n}\n\n// 한 컬럼짜리 테이블 섹션 추출\nfunction extractSingleColumnSection(tables, keyword) {\n  const result = [];\n\n  for (const tableHtml of tables) {\n    const rows = parseTable(tableHtml);\n    if (rows.length === 0 || rows[0].length !== 1) continue;\n\n    const header = rows[0][0];\n    if (!header.includes(keyword)) continue;\n\n    for (let i = 1; i < rows.length; i++) {\n      const line = rows[i][0];\n      if (line) result.push(line);\n    }\n  }\n\n  return result;\n}\n\n// ---------- 실행 ---------- //\nconst tables = extractTablesFromHtml(rawHtml);\nconst meta = extractMetaFromTables(tables);\nconst tasks = parseTasksFromTables(tables);\nconst issues = extractSingleColumnSection(tables, \"이슈\");\nconst next_week_plan = extractSingleColumnSection(tables, \"다음 주 계획\");\nconst requests = extractSingleColumnSection(tables, \"요청\");\n\nlet parse_status = \"success\";\nconst errors = [];\n\nif (!tasks.length) {\n  parse_status = \"partial\";\n  errors.push(\"NO_TASK_TABLE\");\n}\nif (!issues.length) errors.push(\"NO_ISSUES_SECTION\");\nif (!next_week_plan.length) errors.push(\"NO_PLAN_SECTION\");\nif (!requests.length) errors.push(\"NO_REQUESTS_SECTION\");\n\nreturn {\n  meta,\n  tasks,\n  issues: issues.map(i => ({ content: i })),\n  next_week_plan,\n  requests,\n  raw_text: normalizeText(rawHtml.replace(/<[^>]+>/g, \"\")),\n  parse_status,\n  errors,\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5008,
+        -128
+      ],
+      "id": "28502470-e3cb-4dd9-82a0-ab251a59395f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {\n  json: {\n    message: \"⚠️ 보고서 유형이 아닌 파일입니다.\"\n  }\n};\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -5280,
+        208
+      ],
+      "id": "a8a04829-d52c-40f6-8a47-590ac657ece0",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const results = [];\n\nfor (const item of $input.all()) {\n  const filename = item.json?.filename || item.binary?.data?.fileName;\n  const errorMessage = item.json?.error || \"요약 생성 실패\";\n\n  results.push({\n    json: {\n      success: false,\n      summary: null,\n      error: errorMessage,\n      filename: filename || null,\n      raw: item.json || null,\n      reportText: filename\n        ? `❌ [${filename}] 요약 실패: ${errorMessage}`\n        : `❌ 요약 실패: ${errorMessage}`\n    }\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -4192,
+        -32
+      ],
+      "id": "43befbf5-6612-4148-9cd0-ad9de2033bc0",
+      "name": "Code in JavaScript4"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const filename = item.json?.filename || item.binary?.data?.fileName;\n  const content = item.json?.content || \"내용 없음\";\n\n  return {\n    json: {\n      success: true,\n      filename: filename || null, \n      summary: {\n        content\n      },\n      reportText: filename\n        ? `✅ [${filename}] 요약 성공:\\n${content}`\n        : `✅ 요약 성공:\\n${content}`\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -4192,
+        -208
+      ],
+      "id": "dd91884f-250e-4bfb-b859-b8a8d0c4f4f8",
+      "name": "Code in JavaScript5"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "'1rYJ1RqKF0EiwW7YVeTAuVcwpOJqjHFuZ' in parents and trashed = false",
+        "returnAll": true,
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -6880,
+        -112
+      ],
+      "id": "1d37015a-a5f9-47d3-8e5c-8fd4ed13372e",
+      "name": "Search files and folders",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RPkU5DlJ65XWRFAp",
+          "name": "Google Drive account 22"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -6672,
+        -112
+      ],
+      "id": "bb9e68ff-05b9-4dd5-8ff3-7b41019d0a5f",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 노드 데이터 가져오기\nconst reportItem = $('팀 보고서 생성').first();\nconst followUpItem = $input.first();\n\n// 보고서 내용 파싱\nlet reportContent = \n  reportItem?.choices?.[0]?.message?.content ||\n  reportItem?.json?.choices?.[0]?.message?.content ||\n  reportItem?.json?.response?.choices?.[0]?.message?.content ||\n  reportItem?.response?.choices?.[0]?.message?.content ||\n  reportItem?.json?.content ||\n  reportItem?.content;\n\n// follow-up 내용 파싱\nlet followUpContent = \n  followUpItem?.choices?.[0]?.message?.content ||\n  followUpItem?.json?.choices?.[0]?.message?.content ||\n  followUpItem?.json?.response?.choices?.[0]?.message?.content ||\n  followUpItem?.response?.choices?.[0]?.message?.content ||\n  followUpItem?.json?.content ||\n  followUpItem?.content;\n\n// 후처리\nif (reportContent !== '보고서를 생성할 수 없습니다.') {\n  reportContent = reportContent.replace(/\\\\n/g, '\\n');  \n  reportContent = reportContent.replace(/\\[([^\\]]+)\\]/g, '*$1*');\n}\n\nif (followUpContent !== 'Follow-up 항목을 생성할 수 없습니다.') {\n  followUpContent = followUpContent\n    .replace(/\\\\n/g, '\\n')\n    .replace(/\\(?\\s*다음\\s*주\\s*일요일까지\\s*완료\\s*예정\\s*\\)?/g, '') // 이 줄 추가\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\n\n// '다음 주 일요일' 계산\nfunction getNextSunday(date = new Date()) {\n  const d = new Date(date);\n  const day = d.getDay();\n  const diff = 7 - day;\n  d.setDate(d.getDate() + diff);\n  return d.toISOString().split('T')[0];\n}\n\nconst dueDate = getNextSunday();\n\n// follow-up 항목 파싱 + dueDate 매핑 + (다음 주 일요일까지) 제거\nconst followUpItems = followUpContent\n  .split(/\\s+-\\s+/) // \" - \" 기준 분리\n  .map(item => item.trim())\n  .filter(item => item.length > 0)\n  .map(item => ({\n    text: `- ${item}`,\n    dueDate\n  }));\n\n\n// 결과 반환\nreturn [{\n  json: {\n    report: reportContent.trim(),\n    followUp: followUpContent.trim(),\n    followUpItems,\n    timestamp: new Date().toISOString(),\n    reportId: new Date().toISOString(),\n    reportLength: reportContent.trim().length,\n    followUpLength: followUpContent.trim().length\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3264,
+        -128
+      ],
+      "id": "78e9d233-526d-4abe-8709-89165226a4ee",
+      "name": "Node Data 확인 및 처리"
+    },
+    {
+      "parameters": {
+        "jsCode": "const report = $json.report;\nconst followUp = $json.followUp;\nconst followUpItems = $json.followUpItems || [];\nconst timestamp = $json.timestamp;\n\nfunction cleanText(text) {\n  return text\n    .replace(/^\\s*[-•]+\\s*/g, \"\")                          // 앞쪽 - 또는 • 제거\n    .replace(/위\\s*모든\\s*작업\\s*항목.*/gi, \"\")             // 쓸모없는 문장 제거\n    .replace(/다음\\s*주\\s*일요일까지\\s*.*?(?=\\s|$)/gi, \"\")   // 자연어 due 제거\n    .replace(/\\(\\s*\"\\s*\\)/g, \"\")                           \n    .replace(/[\"()]/g, \"\")                                 \n    .replace(/\\s+/g, \" \")                                  \n    .trim();\n}\n\nconst followUpListMarkdown = followUpItems\n  .map(item => {\n    const cleaned = cleanText(item.text);\n    if (!cleaned || cleaned === \"-\") return null;\n    return `• ${cleaned} _(Due: ${item.dueDate})_`;\n  })\n  .filter(Boolean)\n  .join(\"\\n\");\n\n\nconst blocks = [\n  {\n    type: \"section\",\n    text: {\n      type: \"mrkdwn\",\n      text: `안녕하세요👋  \nDocFlow AI에서 자동 생성된 이번 주 보고서와 추후 진행 사항이 도착했습니다.\n\n>*Last updated:* ${timestamp}`\n    }\n  },\n  {\n    type: \"header\",\n    text: { type: \"plain_text\", text: \"이번 주 팀 보고서 & Follow-Up Items\" }\n  },\n  {\n    type: \"section\",\n    text: { type: \"mrkdwn\", text: `*📊 팀 보고서 요약*\\n${report}` }\n  },\n  { type: \"divider\" },\n  {\n    type: \"section\",\n    text: { type: \"mrkdwn\", text: `*✅ Follow-Up Items*\\n${followUpListMarkdown}` }\n  },\n  { type: \"divider\" },\n  {\n    type: \"actions\",\n    elements: [\n      {\n        type: \"button\",\n        text: { type: \"plain_text\", text: \"✓ 승인하기\" },\n        style: \"primary\",\n        value: JSON.stringify({\n          action: \"approve\",\n          reportId: $json.reportId\n        }),\n        action_id: \"approve_report\"\n      },\n      {\n        type: \"button\",\n        text: { type: \"plain_text\", text: \"✎ 수정 요청\" },\n        style: \"danger\",\n        value: JSON.stringify({\n          action: \"request_changes\",\n          reportId: $json.reportId\n        }),\n        action_id: \"request_changes\"\n      }\n    ]\n  }\n];\n\nreturn [\n  {\n    json: {\n      ...$json,\n      channel: \"approvals\",\n      text: \"DocFlow AI의 보고가 도착했습니다!\",\n      blocks: blocks\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3088,
+        -128
+      ],
+      "id": "4c3e1357-d3a3-48a9-8c69-1cb069ef0212",
+      "name": "Block 생성"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -2448,
+        -128
+      ],
+      "id": "8938c6f0-e376-4e4d-a85a-ea02868bc83e",
+      "name": "SEND to: approvals",
+      "credentials": {
+        "slackApi": {
+          "id": "SJzVXfJuBaNM6XZl",
+          "name": "Slack account 28"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1y9z1K7bBI3oWI54tS4aSSUfudmbtNVup5t0CT4gACtU",
+          "mode": "list",
+          "cachedResultName": "REPORTS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1y9z1K7bBI3oWI54tS4aSSUfudmbtNVup5t0CT4gACtU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Save",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1y9z1K7bBI3oWI54tS4aSSUfudmbtNVup5t0CT4gACtU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "report": "={{ $json.report }}",
+            "followUp": "={{ $json.followUpItems}}",
+            "blocks": "={{ JSON.stringify($json.blocks) }}",
+            "reportId": "={{$json.timestamp}}",
+            "timestamp": "={{$json.timestamp}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "reportId",
+              "displayName": "reportId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "report",
+              "displayName": "report",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "followUp",
+              "displayName": "followUp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "blocks",
+              "displayName": "blocks",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -2880,
+        -128
+      ],
+      "id": "622551a2-b30a-40a8-8d86-f2910d829cdf",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "bFVmNqPNhosW1v8b",
+          "name": "Google Sheets account 24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1) 시트 Append Row 이전 노드의 데이터 가져오기\nconst previous = $('Block 생성').first().json;\n\n// 2) 현재 노드($json)는 Google Sheets append 결과이므로 거의 빈 값임\n// previous 데이터를 그대로 유지 + 필요한 필드만 붙여서 return\nreturn [\n  {\n    json: {\n      ...previous,              // ★ 기존 데이터 전부 유지\n      saved: true,              // 시트 저장 확인용(선택)\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2672,
+        -128
+      ],
+      "id": "e0636d7b-ef23-4359-8cbc-489f4869579c",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2336,
+        -144
+      ],
+      "id": "93fcc07d-9a27-413a-b827-248175233270",
+      "name": "SEND to: approvals1",
+      "credentials": {
+        "slackApi": {
+          "id": "SJzVXfJuBaNM6XZl",
+          "name": "Slack account 28"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1y9z1K7bBI3oWI54tS4aSSUfudmbtNVup5t0CT4gACtU",
+          "mode": "list",
+          "cachedResultName": "REPORTS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1y9z1K7bBI3oWI54tS4aSSUfudmbtNVup5t0CT4gACtU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Save",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1y9z1K7bBI3oWI54tS4aSSUfudmbtNVup5t0CT4gACtU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "report": "={{ $json.report }}",
+            "followUp": "={{ $json.followUpItems}}",
+            "blocks": "={{ JSON.stringify($json.blocks) }}",
+            "reportId": "={{$json.timestamp}}",
+            "timestamp": "={{$json.timestamp}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "reportId",
+              "displayName": "reportId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "report",
+              "displayName": "report",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "followUp",
+              "displayName": "followUp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "blocks",
+              "displayName": "blocks",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1904,
+        -144
+      ],
+      "id": "1b5a2e72-34a0-43fc-9686-6561fe6253d0",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "bFVmNqPNhosW1v8b",
+          "name": "Google Sheets account 24"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1) 시트 Append Row 이전 노드의 데이터 가져오기\nconst previous = $('Block 생성1').first().json;\n\n// 2) 현재 노드($json)는 Google Sheets append 결과이므로 거의 빈 값임\n// previous 데이터를 그대로 유지 + 필요한 필드만 붙여서 return\nreturn [\n  {\n    json: {\n      ...previous,              // ★ 기존 데이터 전부 유지\n      saved: true,              // 시트 저장 확인용(선택)\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        -144
+      ],
+      "id": "be1da45a-ab15-4c42-beb0-b7c2def2f832",
+      "name": "Code in JavaScript9"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "If: 파일 유형 분기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upstage Document Parse": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "팀 보고서 생성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "개인 문서 요약": {
+      "main": [
+        [
+          {
+            "node": "If: 요약 생성 성공",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "팀 보고서 생성": {
+      "main": [
+        [
+          {
+            "node": "Follow-Up Items 생성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Follow-Up Items 생성": {
+      "main": [
+        [
+          {
+            "node": "Node Data 확인 및 처리",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "개인 문서 요약",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: 파일 유형 분기": {
+      "main": [
+        [
+          {
+            "node": "Upstage Document Parse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If: 요약 생성 성공": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript5",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript5": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Node Data 확인 및 처리": {
+      "main": [
+        [
+          {
+            "node": "Block 생성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Block 생성": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "SEND to: approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript9": {
+      "main": [
+        [
+          {
+            "node": "SEND to: approvals1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5e1b11cf-f2f8-40c5-99a7-c53a328b88a3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3a2f1e493c58813431ee31e1bf0b0578de9e5243b1ae5b510120463672b15c48"
+  },
+  "id": "BdxFmAKJCWNvwT1H",
+  "tags": []
+}
