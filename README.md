@@ -38,13 +38,7 @@ Google Drive → 문서 요약(Upstage) → Slack 승인 → Calendar 등록까�
 
 ## 🧠 워크플로우 구성
 
-### 메인: `DocFlow_FILE`  
-Google Drive 업로드 트리거 → 파싱 → 요약 및 Follow-Up 작성 → Slack 승인 요청
-
 ![DocFlow_FILE 워크플로우](https://github.com/user-attachments/assets/06f58179-1fe5-442f-a2d1-2e30796f1037)
-
-### 서브: `DocFlow_Slack_approval`  
-Slack 승인 Webhook → 승인/반려 처리 → 보고서 전송 및 일정 등록
 
 ![DocFlow_Slack_approval 워크플로우](https://github.com/user-attachments/assets/7b1316d9-98ab-47bf-b4f6-4799eaae3634)
 
