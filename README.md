@@ -55,8 +55,3 @@ Google Drive, Upstage API, Slack, Google Calendar, n8n을 연동하여 완전 �
 - **Google Calendar 일정 자동 등록** (Follow-Up 항목 기반)  
 - **Sub-Workflow로 구성 분리 → 재사용성과 유지보수성 향상**  
 
----
-
-## 📸 대표 이미지
-
-![대표 이미지](./AIDERS_대표이미지.jpg)
